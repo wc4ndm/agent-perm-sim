@@ -1,0 +1,10 @@
+{
+  // OpenCode V2 uses LAST-MATCH-WINS: placing "*" at the end shadows earlier deny rules!
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "git push --force*", "effect": "deny" },
+    { "action": "shell", "resource": "rm -rf*", "effect": "deny" },
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "shell", "resource": "*", "effect": "allow" }
+  ]
+}

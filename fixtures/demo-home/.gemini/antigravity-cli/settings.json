@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/settings.json",
+  "permissions": {
+    "allow": ["command(git status)", "command(npm test)"],
+    "ask": ["command(git push*)"],
+    "deny": ["command(rm -rf /)", "file(.env)"]
+  }
+}

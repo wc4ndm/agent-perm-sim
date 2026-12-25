@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [20, 22]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+      - name: Smoke-test SARIF output
+        shell: bash
+        run: |
+          set -euo pipefail
+          node dist/cli.js \
+            --dir fixtures/demo-workspace \
+            --home fixtures/demo-home \
+            --no-system \
+            audit --sarif --fail-on none > agent-perm-sim.sarif
+          node -e '
+            const fs = require("node:fs");
+            const doc = JSON.parse(fs.readFileSync("agent-perm-sim.sarif", "utf8"));
+            if (doc.version !== "2.1.0") throw new Error("Expected SARIF 2.1.0");
+            if (!Array.isArray(doc.runs) || doc.runs.length !== 1) throw new Error("Expected 1 SARIF run");
+            const results = doc.runs[0].results;
+            if (!Array.isArray(results) || results.length === 0) throw new Error("Expected non-empty SARIF results");
+            console.log(`SARIF 2.1.0 verified (${results.length} results).`);
+          '
+          rm -f agent-perm-sim.sarif

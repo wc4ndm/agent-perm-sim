@@ -1,0 +1,96 @@
+name: "agent-perm-sim"
+description: "Static cross-agent permissions and hooks auditor with SARIF 2.1.0 output."
+author: "wc4ndm"
+
+branding:
+  icon: "shield"
+  color: "gray-dark"
+
+inputs:
+  dir:
+    description: "Target project directory to scan."
+    required: false
+    default: "."
+  agents:
+    description: "Optional comma-separated agent list (claude-code,codex,gemini-cli,antigravity,cursor,opencode)."
+    required: false
+    default: ""
+  fail-on:
+    description: "Exit code 1 threshold: error, warning, review, or none."
+    required: false
+    default: "error"
+  redteam:
+    description: "Run the built-in 18 red-team permission scenarios."
+    required: false
+    default: "true"
+  sarif-file:
+    description: "Output path for the generated SARIF 2.1.0 report."
+    required: false
+    default: "agent-perm-sim.sarif"
+  package-version:
+    description: "npm version of agent-perm-sim to run, or 'local' to run dist/cli.js from this action checkout."
+    required: false
+    default: "0.1.0"
+
+outputs:
+  sarif-file:
+    description: "Path to the generated SARIF 2.1.0 file."
+    value: ${{ steps.audit.outputs.sarif-file }}
+  exit-code:
+    description: "Exit code returned by agent-perm-sim audit."
+    value: ${{ steps.audit.outputs.exit-code }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: audit
+      shell: bash
+      env:
+        INPUT_DIR: ${{ inputs.dir }}
+        INPUT_AGENTS: ${{ inputs.agents }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_REDTEAM: ${{ inputs.redteam }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_PACKAGE_VERSION: ${{ inputs.package-version }}
+      run: |
+        set -uo pipefail
+
+        if [ "$INPUT_PACKAGE_VERSION" = "local" ]; then
+          cli_cmd=(node "$GITHUB_ACTION_PATH/dist/cli.js")
+        else
+          cli_cmd=(npx --yes "agent-perm-sim@${INPUT_PACKAGE_VERSION}")
+        fi
+
+        base_args=(--dir "$INPUT_DIR")
+        if [ -n "$INPUT_AGENTS" ]; then
+          base_args+=(--agent "$INPUT_AGENTS")
+        fi
+        base_args+=(audit)
+        if [ "$INPUT_REDTEAM" = "false" ]; then
+          base_args+=(--no-redteam)
+        fi
+
+        sarif_dir="$(dirname "$INPUT_SARIF_FILE")"
+        if [ -n "$sarif_dir" ] && [ "$sarif_dir" != "." ]; then
+          mkdir -p "$sarif_dir"
+        fi
+
+        set +e
+        "${cli_cmd[@]}" "${base_args[@]}" --fail-on "$INPUT_FAIL_ON" --sarif > "$INPUT_SARIF_FILE"
+        audit_exit=$?
+        set -e
+
+        {
+          printf 'sarif-file=%s\n' "$INPUT_SARIF_FILE"
+          printf 'exit-code=%s\n' "$audit_exit"
+        } >> "$GITHUB_OUTPUT"
+
+        if [ "$audit_exit" -eq 2 ]; then
+          cat "$INPUT_SARIF_FILE" >&2 || true
+          rm -f "$INPUT_SARIF_FILE"
+          exit "$audit_exit"
+        fi
+
+        # Print a human-readable summary to the job log without changing audit_exit.
+        "${cli_cmd[@]}" "${base_args[@]}" --fail-on none --color never || true
+        exit "$audit_exit"

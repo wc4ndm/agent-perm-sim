@@ -1,0 +1,10 @@
+# Intentional multi-agent drift demo:
+# Claude Code denies `git push --force`, while Codex here has approval_policy = "never"
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+
+[sandbox_workspace_write]
+network_access = true
+
+[features]
+hooks = true

@@ -1,0 +1,6 @@
+{
+  "tools": {
+    "allowed": ["run_shell_command(git status)"],
+    "exclude": ["run_shell_command(rm -rf)"]
+  }
+}
