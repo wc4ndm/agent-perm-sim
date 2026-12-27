@@ -142,7 +142,8 @@ function stripInlineTomlComment(line: string): string {
 }
 
 export interface CodexPrefixRule {
-  pattern: string[];
+  /** Each position contains its literal token alternatives. */
+  pattern: string[][];
   decision: "allow" | "prompt" | "forbidden";
   justification?: string;
   match?: string[];
@@ -313,45 +314,63 @@ function extractTopLevelNamedArgs(callExpr: string): Map<string, string> {
   return args;
 }
 
-function parsePatternTokens(expr: string): string[] | undefined {
-  const trimmed = expr.trim();
-  if (!trimmed.startsWith("[")) return undefined;
-
-  // Match balanced outer square brackets while skipping strings and comments,
-  // and extract all quoted tokens in order (supporting nested union lists).
-  const tokens: string[] = [];
-  let depth = 0;
+function parsePatternTokens(expr: string): string[][] | undefined {
   let i = 0;
-  while (i < trimmed.length) {
-    const ch = trimmed[i]!;
-    if (ch === "#") {
-      i = skipStarlarkComment(trimmed, i);
-      continue;
+
+  const skipTrivia = (): void => {
+    while (i < expr.length) {
+      if (/\s/.test(expr[i]!)) i++;
+      else if (expr[i] === "#") i = skipStarlarkComment(expr, i);
+      else break;
     }
-    if ((ch === "r" || ch === "R") && (trimmed[i + 1] === '"' || trimmed[i + 1] === "'")) {
-      const end = skipStarlarkString(trimmed, i + 1);
-      const val = unquoteStarlarkString(trimmed.slice(i, end));
-      if (val !== undefined && val.length > 0) tokens.push(val);
-      i = end;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      const end = skipStarlarkString(trimmed, i);
-      const val = unquoteStarlarkString(trimmed.slice(i, end));
-      if (val !== undefined && val.length > 0) tokens.push(val);
-      i = end;
-      continue;
-    }
-    if (ch === "[") {
-      depth++;
-    } else if (ch === "]") {
-      depth--;
-      if (depth === 0) return tokens;
-    }
+  };
+
+  const take = (ch: string): boolean => {
+    skipTrivia();
+    if (expr[i] !== ch) return false;
     i++;
+    return true;
+  };
+
+  const readString = (): string | undefined => {
+    skipTrivia();
+    const start = i;
+    const quote = expr[i] === "r" || expr[i] === "R" ? i + 1 : i;
+    if (expr[quote] !== '"' && expr[quote] !== "'") return undefined;
+    i = skipStarlarkString(expr, quote);
+    return unquoteStarlarkString(expr.slice(start, i));
+  };
+
+  // Parse literal lists only. Unknown expressions, missing commas, or nested
+  // lists inside an alternative must not be approximated as shorter prefixes.
+  function readList<T>(readItem: () => T | undefined): T[] | undefined {
+    if (!take("[")) return undefined;
+    const items: T[] = [];
+    if (take("]")) return items;
+    while (i < expr.length) {
+      const item = readItem();
+      if (item === undefined) return undefined;
+      items.push(item);
+      if (take("]")) return items;
+      if (!take(",")) return undefined;
+      if (take("]")) return items; // trailing comma
+    }
+    return undefined;
   }
 
-  return undefined;
+  function readPosition(): string[] | undefined {
+    skipTrivia();
+    if (expr[i] === "[") {
+      const alternatives = readList(readString);
+      return alternatives?.length ? alternatives : undefined;
+    }
+    const token = readString();
+    return token === undefined ? undefined : [token];
+  }
+
+  const positions = readList(readPosition);
+  skipTrivia();
+  return i === expr.length ? positions : undefined;
 }
 
 /**

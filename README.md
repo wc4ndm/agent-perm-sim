@@ -58,6 +58,8 @@ node dist/cli.js --dir fixtures/demo-workspace --home fixtures/demo-home --no-sy
 | Cursor (`cursor`) | `~/.cursor/permissions.json`, `~/.cursor/cli-config.json` (or `$XDG_CONFIG_HOME/cursor/cli-config.json`), `.cursor/cli.json`, `hooks.json` | `deny > allow` across MDM/project/user configs (`ask` is unsupported in `cli.json`) | Yes (`hooks.json`, defaults to fail-open) |
 | OpenCode (`opencode`) | `opencode.json(c)`, `.opencode/opencode.json(c)`, `~/.config/opencode/opencode.json(c)` (or `$XDG_CONFIG_HOME/opencode`), `$OPENCODE_CONFIG`, managed dir | Last-match-wins across merged layers; policies ceiling overrides permissions | No |
 
+Codex Starlark `.rules` patterns support literal alternative lists at each token position. For example, `["git", ["status", "diff"]]` matches either `git status` or `git diff` (including trailing arguments). Computed Starlark expressions are not evaluated.
+
 ## What It Catches
 
 - **Precedence inversion and shadowing:** OpenCode catch-all rules shadowing earlier entries, `deny` rules silently overriding `allow` rules across layers, Gemini CLI tier override shadowing and out-of-range priorities, Codex untrusted project configs and `requirements.toml` violations.

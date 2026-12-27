@@ -58,6 +58,8 @@ node dist/cli.js --dir fixtures/demo-workspace --home fixtures/demo-home --no-sy
 | Cursor (`cursor`) | `~/.cursor/permissions.json`、`~/.cursor/cli-config.json`（或 `$XDG_CONFIG_HOME/cursor/cli-config.json`）、`.cursor/cli.json`、`hooks.json` | MDM/project/user 合并后 `deny > allow`（`cli.json` 不支持 `ask`） | 支持（`hooks.json`，默认 fail-open） |
 | OpenCode (`opencode`) | `opencode.json(c)`、`.opencode/opencode.json(c)`、`~/.config/opencode/opencode.json(c)`（或 `$XDG_CONFIG_HOME/opencode`）、`$OPENCODE_CONFIG`、托管目录 | 合并层后按 last-match-wins；policies 上限覆盖 permissions | 暂不支持 |
 
+Codex Starlark `.rules` 模式支持在每个 token 位置使用字面量备选列表。例如，`["git", ["status", "diff"]]` 可以匹配 `git status` 或 `git diff`（包括后续参数）。工具不会执行或求值 Starlark 表达式。
+
 ## 能查出哪些问题
 
 - **优先级反转与规则遮蔽**：OpenCode 通配规则覆盖上方规则、跨层 `deny` 静默覆盖 `allow`、Gemini CLI 同层/跨层遮蔽与越界 `priority`、Codex 未信任项目配置以及违反 `requirements.toml`。
