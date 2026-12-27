@@ -56,3 +56,23 @@ jobs:
             console.log(`SARIF 2.1.0 verified (${results.length} results).`);
           '
           rm -f agent-perm-sim.sarif
+
+      - name: Smoke-test composite GitHub Action
+        id: action-smoke
+        uses: ./
+        with:
+          dir: fixtures/demo-workspace
+          fail-on: none
+          sarif-file: action-smoke.sarif
+
+      - name: Verify Action SARIF output
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const doc = JSON.parse(fs.readFileSync("action-smoke.sarif", "utf8"));
+            if (doc.version !== "2.1.0") throw new Error("Action SARIF version mismatch");
+            console.log(`Composite Action SARIF verified (${doc.runs[0].results.length} results).`);
+          '
+          rm -f action-smoke.sarif

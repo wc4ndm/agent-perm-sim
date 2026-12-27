@@ -28,9 +28,9 @@ inputs:
     required: false
     default: "agent-perm-sim.sarif"
   package-version:
-    description: "npm version of agent-perm-sim to run, or 'local' to run dist/cli.js from this action checkout."
+    description: "Run from this action checkout ('local', default) or an npm version (e.g. '0.1.0')."
     required: false
-    default: "0.1.0"
+    default: "local"
 
 outputs:
   sarif-file:
@@ -56,6 +56,10 @@ runs:
         set -uo pipefail
 
         if [ "$INPUT_PACKAGE_VERSION" = "local" ]; then
+          if [ ! -f "$GITHUB_ACTION_PATH/dist/cli.js" ]; then
+            npm --prefix "$GITHUB_ACTION_PATH" ci --no-fund --no-audit >&2
+            npm --prefix "$GITHUB_ACTION_PATH" run build >&2
+          fi
           cli_cmd=(node "$GITHUB_ACTION_PATH/dist/cli.js")
         else
           cli_cmd=(npx --yes "agent-perm-sim@${INPUT_PACKAGE_VERSION}")

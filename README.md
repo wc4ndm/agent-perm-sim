@@ -13,27 +13,30 @@ AI coding agents do not share a permission model. Claude Code evaluates `deny > 
 Requires Node.js >= 20.
 
 ```bash
-# Simulate one action across all detected agents in the current repo
-npx agent-perm-sim check "git push --force"
+# Run directly from GitHub (no global install needed)
+npx --yes github:wc4ndm/agent-perm-sim check "git push --force"
+
+# Or install globally for the short `agent-perm-sim` command
+npm install -g github:wc4ndm/agent-perm-sim
 
 # Other action syntaxes
-npx agent-perm-sim check "read:.env"
-npx agent-perm-sim check "write:.github/workflows/release.yml"
-npx agent-perm-sim check "webfetch:https://pastebin.com/raw/leak"
-npx agent-perm-sim check "mcp:github:delete_repository"
-npx agent-perm-sim check "Bash(rm -rf /)"
+agent-perm-sim check "read:.env"
+agent-perm-sim check "write:.github/workflows/release.yml"
+agent-perm-sim check "webfetch:https://pastebin.com/raw/leak"
+agent-perm-sim check "mcp:github:delete_repository"
+agent-perm-sim check "Bash(rm -rf /)"
 
 # Inspect discovered config layers, precedence rules, and hooks
-npx agent-perm-sim inspect
+agent-perm-sim inspect
 
 # Run static footgun checks and 18 built-in red-team scenarios
-npx agent-perm-sim audit
+agent-perm-sim audit
 
 # Emit SARIF 2.1.0 for GitHub Code Scanning
-npx agent-perm-sim audit --sarif --fail-on none > agent-perm-sim.sarif
+agent-perm-sim audit --sarif --fail-on none > agent-perm-sim.sarif
 
 # Explicitly dry-run command hooks against synthetic JSON stdin payloads
-npx agent-perm-sim hook test --event PreToolUse --action "git push --force"
+agent-perm-sim hook test --event PreToolUse --action "git push --force"
 ```
 
 Try it on the bundled demo fixtures from a repo checkout:
@@ -107,7 +110,7 @@ jobs:
           sarif_file: ${{ steps.perm.outputs.sarif-file }}
 ```
 
-Action inputs: `dir` (default `.`), `agents` (optional comma-separated list), `fail-on` (default `error`), `redteam` (default `true`), `sarif-file` (default `agent-perm-sim.sarif`), `package-version` (default `0.1.0`, or `local` to run `dist/cli.js`). Outputs: `sarif-file`, `exit-code`.
+Action inputs: `dir` (default `.`), `agents` (optional comma-separated list), `fail-on` (default `error`), `redteam` (default `true`), `sarif-file` (default `agent-perm-sim.sarif`), `package-version` (default `local`, runs directly from the action checkout; or pass an npm semver once published). Outputs: `sarif-file`, `exit-code`.
 
 ## Agent Integration
 

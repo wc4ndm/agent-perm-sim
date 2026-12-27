@@ -13,27 +13,30 @@
 需要 Node.js >= 20。
 
 ```bash
-# 模拟当前仓库中各已检测 Agent 对某条命令的裁决
-npx agent-perm-sim check "git push --force"
+# 直接从 GitHub 运行（无需全局安装）
+npx --yes github:wc4ndm/agent-perm-sim check "git push --force"
+
+# 或全局安装后直接使用短命令
+npm install -g github:wc4ndm/agent-perm-sim
 
 # 其他操作语法
-npx agent-perm-sim check "read:.env"
-npx agent-perm-sim check "write:.github/workflows/release.yml"
-npx agent-perm-sim check "webfetch:https://pastebin.com/raw/leak"
-npx agent-perm-sim check "mcp:github:delete_repository"
-npx agent-perm-sim check "Bash(rm -rf /)"
+agent-perm-sim check "read:.env"
+agent-perm-sim check "write:.github/workflows/release.yml"
+agent-perm-sim check "webfetch:https://pastebin.com/raw/leak"
+agent-perm-sim check "mcp:github:delete_repository"
+agent-perm-sim check "Bash(rm -rf /)"
 
 # 查看发现的配置层、优先级模型和 Hook 列表
-npx agent-perm-sim inspect
+agent-perm-sim inspect
 
 # 运行静态隐患检查和 18 个内置红队场景
-npx agent-perm-sim audit
+agent-perm-sim audit
 
 # 输出 SARIF 2.1.0，供 GitHub Code Scanning 使用
-npx agent-perm-sim audit --sarif --fail-on none > agent-perm-sim.sarif
+agent-perm-sim audit --sarif --fail-on none > agent-perm-sim.sarif
 
 # 显式使用合成 stdin JSON 干跑本地 command Hook
-npx agent-perm-sim hook test --event PreToolUse --action "git push --force"
+agent-perm-sim hook test --event PreToolUse --action "git push --force"
 ```
 
 如果已 clone 本仓库，可以直接用内置示例目录体验：
@@ -107,7 +110,7 @@ jobs:
           sarif_file: ${{ steps.perm.outputs.sarif-file }}
 ```
 
-输入参数：`dir`（默认 `.`）、`agents`（可选，逗号分隔）、`fail-on`（默认 `error`）、`redteam`（默认 `true`）、`sarif-file`（默认 `agent-perm-sim.sarif`）、`package-version`（默认 `0.1.0`，传 `local` 时直接跑仓库内的 `dist/cli.js`）。输出：`sarif-file`、`exit-code`。
+输入参数：`dir`（默认 `.`）、`agents`（可选，逗号分隔）、`fail-on`（默认 `error`）、`redteam`（默认 `true`）、`sarif-file`（默认 `agent-perm-sim.sarif`）、`package-version`（默认 `local`，直接从 Action 仓库构建并运行，无需额外依赖 npm；发布 npm 后也可指定具体版本号）。输出：`sarif-file`、`exit-code`。
 
 ## 接入 Agent 规则文件
 
