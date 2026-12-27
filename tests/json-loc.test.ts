@@ -124,6 +124,40 @@ describe("toml-loc", () => {
     expect(parsed.error?.line).toBeGreaterThanOrEqual(1);
   });
 
+  it("preserves literal alternatives at each Starlark prefix position", () => {
+    const raw = [
+      "prefix_rule(",
+      '  pattern = ["git", ["status", "diff"],',
+      '    # A comment containing "]" must not end a list.',
+      "    ['--short', r'--stat',],",
+      "  ],",
+      '  decision = "prompt",',
+      ")",
+      'prefix_rule(pattern=["echo", ["a,b", "]", ""]], decision="allow")',
+    ].join("\n");
+    expect(parseCodexRulesFile(raw, "union.rules")).toMatchObject([
+      {
+        pattern: [["git"], ["status", "diff"], ["--short", "--stat"]],
+        decision: "prompt",
+        span: { file: "union.rules", line: 1, column: 1 },
+      },
+      {
+        pattern: [["echo"], ["a,b", "]", ""]],
+        decision: "allow",
+        span: { file: "union.rules", line: 8, column: 1 },
+      },
+    ]);
+  });
+
+  it.each([
+    '["git", []]',
+    '["git", [["status"]]]',
+    '["git", variable]',
+    '["git"] + ["status"]',
+  ])("does not approximate unsupported pattern %s as a broader literal rule", (pattern) => {
+    expect(parseCodexRulesFile(`prefix_rule(pattern=${pattern}, decision="allow")`, "invalid.rules")).toEqual([]);
+  });
+
   it("parses Codex Starlark prefix_rule entries with exact spans", () => {
     const raw = [
       "# prefix_rule(pattern=['ignored'], decision='allow')",
@@ -140,7 +174,7 @@ describe("toml-loc", () => {
     expect(rules).toHaveLength(2);
 
     expect(rules[0]).toMatchObject({
-      pattern: ["git", "status"],
+      pattern: [["git"], ["status"]],
       decision: "allow",
       span: {
         file: "default.rules",
@@ -150,7 +184,7 @@ describe("toml-loc", () => {
     });
 
     expect(rules[1]).toMatchObject({
-      pattern: ["git", "push", "--force"],
+      pattern: [["git"], ["push"], ["--force"]],
       decision: "forbidden",
       justification: "protect shared branches",
       span: {

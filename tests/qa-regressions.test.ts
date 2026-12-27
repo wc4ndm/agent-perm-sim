@@ -315,7 +315,7 @@ describe("QA regressions", () => {
         path.join(codexHome, "rules", "qa.rules"),
         [
           'prefix_rule(pattern=["echo", "a)b"], decision="forbidden")',
-          'prefix_rule(pattern=[["git", "push"], "--force"], decision="forbidden")',
+          'prefix_rule(pattern=["git", ["push", "fetch"], "--force"], decision="forbidden")',
         ].join("\n"),
       );
       const ctx = makeCtx(projectDir, homeDir, { env: { CODEX_HOME: codexHome } });
@@ -324,6 +324,8 @@ describe("QA regressions", () => {
       expect(cfg.rules).toHaveLength(2);
       expect(codexAdapter.evaluate(cfg, parseAction("echo a)b"), ctx).decision).toBe("deny");
       expect(codexAdapter.evaluate(cfg, parseAction("git push --force"), ctx).decision).toBe("deny");
+      expect(codexAdapter.evaluate(cfg, parseAction("git fetch --force"), ctx).decision).toBe("deny");
+      expect(codexAdapter.evaluate(cfg, parseAction("git push fetch --force"), ctx).matchedRule).toBeUndefined();
     });
 
     it("does not allow rm -rf / when sandbox_mode is read-only and approval_policy is never", () => {

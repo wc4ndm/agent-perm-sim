@@ -129,6 +129,42 @@ describe("codexAdapter", () => {
     expect(findings.some((f) => f.ruleId === "codex-requirements-violation")).toBe(true);
   });
 
+  it("matches Starlark union tokens positionally without flattening them", () => {
+    writeFile(path.join(codexHome, "config.toml"), 'sandbox_mode = "read-only"\napproval_policy = "on-request"\n');
+    const rulesPath = path.join(codexHome, "rules", "union.rules");
+    writeFile(
+      rulesPath,
+      [
+        "# alternatives occupy one argument position",
+        'prefix_rule(pattern=["git", ["status", "diff"], ["--short", "--stat"]], decision="prompt")',
+        'prefix_rule(pattern=["git", ["status", "diff"]], decision="allow")',
+        'prefix_rule(pattern=["git", ["status", "diff"], "--name-only"], decision="forbidden")',
+      ].join("\n"),
+    );
+    const config = codexAdapter.load(ctx);
+    const evaluate = (target: string) =>
+      codexAdapter.evaluate(config, { kind: "shell", target, raw: `shell:${target}` }, ctx);
+
+    for (const verb of ["status", "diff"]) {
+      for (const flag of ["--short", "--stat"]) {
+        const result = evaluate(`git ${verb} ${flag} extra`);
+        expect(result.decision).toBe("ask");
+        expect(result.matchedRule?.span).toMatchObject({ file: rulesPath, line: 2, column: 1 });
+        expect(result.matchedRule?.raw).toContain('["status","diff"]');
+        expect(result.trace.some((entry) => entry.matched && entry.won)).toBe(true);
+      }
+      expect(evaluate(`git ${verb}`).decision).toBe("allow");
+      expect(evaluate(`git ${verb} --name-only`).decision).toBe("deny");
+    }
+
+    expect(evaluate("git").matchedRule).toBeUndefined();
+    expect(evaluate("git log --short").matchedRule).toBeUndefined();
+    expect(evaluate("git --short status").matchedRule).toBeUndefined();
+    // Two alternatives cannot be consumed as two positions in the longer rule.
+    const twoAlternatives = evaluate("git status diff --short");
+    expect(twoAlternatives.matchedRule?.span.line).toBe(3);
+  });
+
   it("evaluates [permissions.<profile>] filesystem and network rules", () => {
     writeFile(
       path.join(codexHome, "config.toml"),

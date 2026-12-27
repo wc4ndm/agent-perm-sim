@@ -218,7 +218,7 @@ interface LayerPolicyValue {
 
 interface CodexPrefixEntry {
   rule: PermissionRule;
-  tokens: string[];
+  tokens: string[][];
   source: "starlark" | "requirements";
 }
 
@@ -319,13 +319,10 @@ function tokenizeShellCommand(command: string): string[] {
   return tokens;
 }
 
-function matchesTokenPrefix(patternTokens: string[], commandTokens: string[]): boolean {
+function matchesTokenPrefix(patternTokens: string[][], commandTokens: string[]): boolean {
   if (patternTokens.length === 0) return false;
   if (commandTokens.length < patternTokens.length) return false;
-  for (let i = 0; i < patternTokens.length; i++) {
-    if (patternTokens[i] !== commandTokens[i]) return false;
-  }
-  return true;
+  return patternTokens.every((alternatives, index) => alternatives.includes(commandTokens[index]!));
 }
 
 function normalizeShellType(raw: unknown): HookDefinition["shell"] {
@@ -637,14 +634,17 @@ function parseRulesDir(
     for (const pr of parsedRules) {
       const effect: Decision =
         pr.decision === "forbidden" ? "deny" : pr.decision === "prompt" ? "ask" : "allow";
+      const pattern = pr.pattern.map((alternatives) =>
+        alternatives.length === 1 ? alternatives[0]! : alternatives,
+      );
       const rule: PermissionRule = {
         id: `codex:${scope}:rules:${name}:${seq++}`,
         agent: "codex",
         scope,
         effect,
-        raw: `prefix_rule(pattern=[${pr.pattern.map((p) => JSON.stringify(p)).join(", ")}], decision="${pr.decision}")`,
+        raw: `prefix_rule(pattern=[${pattern.map((p) => JSON.stringify(p)).join(", ")}], decision="${pr.decision}")`,
         tool: "shell",
-        pattern: pr.pattern.join(" "),
+        pattern: pattern.map((p) => (typeof p === "string" ? p : JSON.stringify(p))).join(" "),
         priority: precedence,
         span: pr.span,
         notes: pr.justification ? [pr.justification] : undefined,
@@ -925,7 +925,11 @@ export const codexAdapter: AgentAdapter = {
                   }),
                 };
                 rules.push(rule);
-                metadata.prefixRules.push({ rule, tokens, source: "requirements" });
+                metadata.prefixRules.push({
+                  rule,
+                  tokens: tokens.map((token) => [token]),
+                  source: "requirements",
+                });
               });
             }
             if (Array.isArray(rTable.prefix_rules)) {
@@ -953,7 +957,11 @@ export const codexAdapter: AgentAdapter = {
                   }),
                 };
                 rules.push(rule);
-                metadata.prefixRules.push({ rule, tokens, source: "requirements" });
+                metadata.prefixRules.push({
+                  rule,
+                  tokens: tokens.map((token) => [token]),
+                  source: "requirements",
+                });
               });
             }
           }
